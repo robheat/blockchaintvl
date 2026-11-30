@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
-import { ArrowsLeftRight, ChartBar, Scales } from "@phosphor-icons/react/ssr";
+import { ArrowsLeftRight, Bridge, ChartBar, Scales } from "@phosphor-icons/react/ssr";
 import { JsonLd } from "@/components/JsonLd";
 import { siteGraphSchema } from "@/lib/schema";
 import "./globals.css";
@@ -112,6 +112,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <span className="hidden sm:inline">Flows</span>
               </Link>
               <Link
+                href="/bridges"
+                className="flex items-center gap-1.5 text-sm transition-colors hover:text-[var(--text-primary)]"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <Bridge size={15} weight="bold" />
+                <span className="hidden sm:inline">Bridges</span>
+              </Link>
+              <Link
                 href="/compare"
                 className="flex items-center gap-1.5 text-sm transition-colors hover:text-[var(--text-primary)]"
                 style={{ color: "var(--text-secondary)" }}
@@ -132,6 +140,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <nav aria-label="Footer" className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <Link href="/chains" className="transition-colors hover:text-[var(--text-primary)]">
               All chains
+            </Link>
+            <Link href="/bridges" className="transition-colors hover:text-[var(--text-primary)]">
+              Bridges
             </Link>
             <Link href="/privacy" className="transition-colors hover:text-[var(--text-primary)]">
               Privacy Policy

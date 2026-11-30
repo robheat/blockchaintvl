@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { TrendDown, TrendUp } from "@phosphor-icons/react/ssr";
 import { getChainDirectory, getFlowChangeMetrics, WINDOWS, type Window, type FlowMetric } from "@/lib/chains";
 import { computeReallocation } from "@/lib/flows";
@@ -74,7 +75,11 @@ export default async function FlowsPage({
           <strong style={{ color: "var(--text-primary)" }}>modeled reallocation</strong> of the net
           change, not literal bridge-transaction routes, since DefiLlama&apos;s bridge-volume API now
           requires a paid plan. Widths are proportional to each chain&apos;s share of total outflow and
-          inflow for the window.
+          inflow for the window. For the value held in bridges themselves, see{" "}
+          <Link href="/bridges" style={{ color: "var(--accent)" }} className="hover:underline">
+            crypto bridges by TVL
+          </Link>
+          .
         </p>
       </div>
 

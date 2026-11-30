@@ -6,12 +6,15 @@ export function StatTile({
   value,
   delta,
   deltaLabel,
+  note,
   icon: IconComponent,
 }: {
   label: string;
   value: string;
   delta?: number | null;
   deltaLabel?: string;
+  /** One short line of context under the value, e.g. "Price $2.34". */
+  note?: string;
   icon: Icon;
 }) {
   const hasDelta = typeof delta === "number";
@@ -40,6 +43,11 @@ export function StatTile({
             style={{ color: isGood ? "var(--delta-good)" : "var(--delta-bad)" }}
           >
             {formatPercent(delta!)} {deltaLabel}
+          </span>
+        )}
+        {note && (
+          <span className="text-sm" style={{ color: "var(--text-muted)" }}>
+            {note}
           </span>
         )}
       </div>

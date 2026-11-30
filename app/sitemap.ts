@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getChainDirectory } from "@/lib/chains";
+import { getChainDirectory, getInactiveChains } from "@/lib/chains";
 import { LEGAL_EFFECTIVE_DATE } from "@/lib/legal";
 
 export const revalidate = 3600;
@@ -7,7 +7,10 @@ export const revalidate = 3600;
 const BASE_URL = "https://www.chaintvl.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const chains = await getChainDirectory().catch(() => []);
+  const [chains, inactive] = await Promise.all([
+    getChainDirectory().catch(() => []),
+    getInactiveChains().catch(() => []),
+  ]);
   const now = new Date();
   const legalModified = new Date(`${LEGAL_EFFECTIVE_DATE}T00:00:00Z`);
 
@@ -16,6 +19,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: now,
     changeFrequency: "hourly",
     priority: 0.6,
+  }));
+  // Chains with no TVL today but a real history (see getInactiveChains). Their
+  // data no longer changes, so no lastModified.
+  const inactiveEntries: MetadataRoute.Sitemap = inactive.map((chain) => ({
+    url: `${BASE_URL}/chain/${chain.slug}`,
+    changeFrequency: "monthly",
+    priority: 0.3,
   }));
 
   return [
@@ -33,6 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${BASE_URL}/flows`,
+      lastModified: now,
+      changeFrequency: "hourly",
+      priority: 0.8,
+    },
+    {
+      url: `${BASE_URL}/bridges`,
       lastModified: now,
       changeFrequency: "hourly",
       priority: 0.8,
@@ -56,5 +72,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.2,
     },
     ...chainEntries,
+    ...inactiveEntries,
   ];
 }

@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+
 const CHAINS_API = "https://api.llama.fi";
 const STABLECOINS_API = "https://stablecoins.llama.fi";
 
@@ -6,6 +8,8 @@ export interface ChainTvl {
   tvl: number;
   tokenSymbol: string | null;
   chainId: number | null;
+  /** CoinGecko id of the chain's own token, for market data. Shared by legacy duplicates. */
+  geckoId: string | null;
 }
 
 export interface TvlPoint {
@@ -44,19 +48,23 @@ async function fetchJson<T>(
 
 /** Current TVL for every chain DefiLlama tracks. */
 export async function getChains(): Promise<ChainTvl[]> {
-  const raw = await fetchJson<
-    Array<{ name?: string; tvl?: number; tokenSymbol?: string | null; chainId?: number | null }>
-  >(`${CHAINS_API}/v2/chains`, 300);
+  type RawChain = {
+    name?: string;
+    tvl?: number;
+    tokenSymbol?: string | null;
+    chainId?: number | null;
+    gecko_id?: string | null;
+  };
+  const raw = await fetchJson<RawChain[]>(`${CHAINS_API}/v2/chains`, 300);
 
   return raw
-    .filter((c): c is { name: string; tvl: number; tokenSymbol?: string | null; chainId?: number | null } =>
-      typeof c.name === "string" && typeof c.tvl === "number"
-    )
+    .filter((c): c is RawChain & { name: string; tvl: number } => typeof c.name === "string" && typeof c.tvl === "number")
     .map((c) => ({
       name: c.name,
       tvl: c.tvl,
       tokenSymbol: c.tokenSymbol ?? null,
       chainId: c.chainId ?? null,
+      geckoId: c.gecko_id || null,
     }));
 }
 
@@ -87,16 +95,30 @@ export async function getStablecoinChains(): Promise<StablecoinChainSummary[]> {
     }));
 }
 
+/**
+ * The raw chart carries every peg's minted/bridged breakdown per day and runs
+ * past the fetch cache's 2MB limit, so it's fetched uncached and only the
+ * reduced daily totals are cached. A no-store fetch directly in a page's render
+ * would make the page dynamic, which cached (ISR) pages aren't allowed to become.
+ */
+const getCachedStablecoinChainHistory = unstable_cache(
+  async (chain: string): Promise<StablecoinPoint[]> => {
+    const raw = await fetchJson<
+      Array<{ date: string | number; totalCirculatingUSD?: Record<string, number> }>
+    >(`${STABLECOINS_API}/stablecoincharts/${encodeURIComponent(chain)}`, 900, { skipCache: true });
+
+    return raw.map((p) => ({
+      date: Number(p.date),
+      totalCirculatingUSD: sumPegged(p.totalCirculatingUSD),
+    }));
+  },
+  ["stablecoin-chain-history-v1"],
+  { revalidate: 900 }
+);
+
 /** Daily stablecoin supply history for a single chain (name must match stablecoinchains `name`). */
 export async function getStablecoinChainHistory(chain: string): Promise<StablecoinPoint[]> {
-  const raw = await fetchJson<
-    Array<{ date: string | number; totalCirculatingUSD?: Record<string, number> }>
-  >(`${STABLECOINS_API}/stablecoincharts/${encodeURIComponent(chain)}`, 900, { skipCache: true });
-
-  return raw.map((p) => ({
-    date: Number(p.date),
-    totalCirculatingUSD: sumPegged(p.totalCirculatingUSD),
-  }));
+  return getCachedStablecoinChainHistory(chain);
 }
 
 function sumPegged(pegged: Record<string, number> | undefined): number {

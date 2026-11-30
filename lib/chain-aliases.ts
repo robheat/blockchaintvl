@@ -80,3 +80,12 @@ export function buildChainTitle(
   const candidates = [`${label} TVL: ${tvlText}${tail}`, `${label} TVL: ${tvlText}`, `${name} TVL: ${tvlText}`];
   return candidates.find((t) => (t + TITLE_SUFFIX).length <= MAX_TITLE_LENGTH) ?? candidates[candidates.length - 1];
 }
+
+/**
+ * Title for a chain with no TVL right now. "Blast TVL: $0" says nothing; the
+ * peak is what someone searching "blast tvl" wants to know.
+ */
+export function buildInactiveChainTitle(name: string, peakText: string | null): string {
+  const candidates = [...(peakText ? [`${name} TVL History: Peaked at ${peakText}`] : []), `${name} TVL History`];
+  return candidates.find((t) => (t + TITLE_SUFFIX).length <= MAX_TITLE_LENGTH) ?? candidates[candidates.length - 1];
+}

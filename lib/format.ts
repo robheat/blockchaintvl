@@ -23,6 +23,24 @@ export function formatUsdPrecise(value: number): string {
   return preciseUsdFormatter.format(value);
 }
 
+/** Token price with enough decimals to be meaningful: $63,421 / $2.34 / $0.0123 / $0.000045. */
+export function formatPrice(value: number): string {
+  if (value >= 1000) return preciseUsdFormatter.format(value);
+  if (value >= 1) return `$${value.toFixed(2)}`;
+  if (value >= 0.01) return `$${value.toFixed(4)}`;
+  if (value <= 0) return "$0";
+  // Two significant digits, written out rather than as 4.0e-7.
+  const decimals = Math.min(12, 1 - Math.floor(Math.log10(value)));
+  return `$${value.toFixed(decimals)}`;
+}
+
+/** A ratio such as market cap / TVL: "0.42×", "3.2×", "148×". */
+export function formatMultiple(value: number): string {
+  if (value >= 100) return `${Math.round(value)}×`;
+  if (value >= 10) return `${value.toFixed(1)}×`;
+  return `${value.toFixed(2)}×`;
+}
+
 export function formatPercent(value: number, opts: { signed?: boolean } = {}): string {
   const { signed = true } = opts;
   const sign = signed && value > 0 ? "+" : "";
@@ -38,6 +56,11 @@ export function formatDate(unixSeconds: number): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+/** "Mar 14" -- for dates within a year that's already shown. UTC-pinned like formatDate. */
+export function formatMonthDay(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export function toSlug(name: string): string {
