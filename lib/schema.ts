@@ -100,7 +100,8 @@ function isoDate(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toISOString().slice(0, 10);
 }
 
-type DatedSeries = Array<{ date: number }>;
+/** First and last date (unix seconds) of a published series, or null if it's empty. */
+type DateRange = [number, number] | null;
 
 /**
  * Dataset for one chain's published series. Coverage and dateModified come
@@ -111,14 +112,13 @@ export function chainDatasetSchema(opts: {
   chainName: string;
   url: string;
   description: string;
-  tvlHistory: DatedSeries;
-  stablecoinHistory: DatedSeries;
+  tvlRange: DateRange;
+  stablecoinRange: DateRange;
 }) {
-  const series = [opts.tvlHistory, opts.stablecoinHistory].filter((s) => s.length > 0);
-  const bounds = series.flatMap((s) => [s[0].date, s[s.length - 1].date]);
+  const bounds = [opts.tvlRange, opts.stablecoinRange].flatMap((r) => r ?? []);
   const start = bounds.length ? Math.min(...bounds) : null;
   const end = bounds.length ? Math.max(...bounds) : null;
-  const hasStablecoin = opts.stablecoinHistory.length > 0;
+  const hasStablecoin = opts.stablecoinRange !== null;
 
   const variableMeasured = [
     { "@type": "PropertyValue", name: "Total value locked", unitText: "USD" },

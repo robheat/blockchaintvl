@@ -62,20 +62,22 @@ const amount = (value: unknown): number | null =>
 
 /**
  * DEX volume on one chain and its biggest DEXs, from DefiLlama's per-chain
- * overview (at most ~330KB, so the fetch cache holds it for an hour). The
- * total is DefiLlama's own headline figure; the top list keeps only the
- * "Dexs" category, since the endpoint also lists aggregators, launchpads
- * and prediction markets.
+ * overview. The total is DefiLlama's own headline figure; the top list keeps
+ * only the "Dexs" category, since the endpoint also lists aggregators,
+ * launchpads and prediction markets.
+ *
+ * The raw response (up to ~330KB) is downloaded uncached and only this ~1KB
+ * summary is cached: Vercel bills every data-cache write. A failed or slow
+ * download throws, which unstable_cache doesn't store, so it's retried on the
+ * next render instead of hiding the section for an hour.
  */
-export async function getChainDexVolume(chainName: string): Promise<ChainDexVolume | null> {
-  if (!(await hasDexVolume(chainName))) return null;
-
-  try {
+const getCachedDexVolume = unstable_cache(
+  async (chainName: string): Promise<ChainDexVolume | null> => {
     const res = await fetch(`${DEXS_API}/${encodeURIComponent(chainName)}?${QUERY}`, {
-      next: { revalidate: 3600 },
+      cache: "no-store",
       signal: AbortSignal.timeout(CHAIN_REQUEST_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`DefiLlama DEX overview for ${chainName} failed (${res.status})`);
     const body = (await res.json()) as {
       total24h?: number | null;
       total7d?: number | null;
@@ -107,8 +109,13 @@ export async function getChainDexVolume(chainName: string): Promise<ChainDexVolu
       change7d: typeof change === "number" && Number.isFinite(change) ? change / 100 : null,
       topDexes,
     };
-  } catch {
-    // Timeout or a malformed response: the page renders without this section.
-    return null;
-  }
+  },
+  ["chain-dex-volume-v1"],
+  { revalidate: 3600 }
+);
+
+export async function getChainDexVolume(chainName: string): Promise<ChainDexVolume | null> {
+  if (!(await hasDexVolume(chainName))) return null;
+  // Timeout or a bad response: the page renders without this section.
+  return getCachedDexVolume(chainName).catch(() => null);
 }

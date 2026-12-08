@@ -28,10 +28,9 @@ import { getChainTokenMarket } from "@/lib/markets";
 import { getChainDexVolume, hasDexVolume } from "@/lib/dexs";
 import { getChainFees } from "@/lib/fees";
 import { getChainHacks, type ChainHackSummary } from "@/lib/hacks";
-import { allTimeHigh, tvlByYear, type YearTvl } from "@/lib/chain-stats";
+import type { YearTvl } from "@/lib/chain-stats";
 import type { TvlPoint } from "@/lib/defillama";
 import { TrendChart } from "@/components/TrendChart";
-import { downsample } from "@/lib/downsample";
 import { StatTile } from "@/components/StatTile";
 import { ChainIcon } from "@/components/ChainIcon";
 import { ProtocolIcon } from "@/components/ProtocolIcon";
@@ -77,7 +76,7 @@ function buildSummary(chain: ChainDetail, peak: TvlPoint | null): string {
   }
   const stablecoinPart =
     chain.stablecoinSupply > 0 ? ` and ${formatUsdCompact(chain.stablecoinSupply)} in stablecoin supply` : "";
-  const change7d = chain.tvlChange["7d"];
+  const change7d = chain.tvlSeries.change["7d"];
   const trendPart =
     change7d !== null
       ? ` Over the past 7 days, its TVL is ${change7d >= 0 ? "up" : "down"} ${formatPercent(Math.abs(change7d), { signed: false })}.`
@@ -176,14 +175,14 @@ export async function generateMetadata({
     getChainFees(chain.name),
     getChainHacks(chain.name),
   ]);
-  const peak = allTimeHigh(chain.tvlHistory);
+  const peak = chain.tvlSeries.peak;
   const title =
     chain.rank === null
       ? buildInactiveChainTitle(chain.name, peak ? formatUsdCompact(peak.tvl) : null)
       : buildChainTitle(chain.name, chain.slug, formatUsdCompact(chain.tvl), topProtocols.length > 0);
 
   const sections = [
-    ...(chain.tvlHistory.length > 0 ? ["TVL by year"] : []),
+    ...(chain.tvlSeries.years.length > 0 ? ["TVL by year"] : []),
     ...(topProtocols.length > 0 ? ["top protocols"] : []),
     ...(dexVolume ? ["DEX volume"] : []),
     ...(fees ? ["fees"] : []),
@@ -213,9 +212,9 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
 
   const isActive = chain.rank !== null;
   const chainUrl = `${SITE_URL}/chain/${chain.slug}`;
-  const peak = allTimeHigh(chain.tvlHistory);
+  const peak = chain.tvlSeries.peak;
   const summary = buildSummary(chain, peak);
-  const years = tvlByYear(chain.tvlHistory);
+  const years = chain.tvlSeries.years;
 
   const [topProtocols, similarChains, inactiveNeighbors, market, dex, fees, hacks, officialBridges] = await Promise.all([
     getTopProtocolsForChain(chain.name).catch(() => [] as ChainProtocolSummary[]),
@@ -257,7 +256,7 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
       icon={Coins}
       label="Total value locked"
       value={formatUsdCompact(chain.tvl)}
-      delta={isActive ? chain.tvlChange["7d"] : null}
+      delta={isActive ? chain.tvlSeries.change["7d"] : null}
       deltaLabel="7d"
       note={!isActive && peak ? `Peaked at ${formatUsdCompact(peak.tvl)} on ${formatDate(peak.date)}` : undefined}
     />,
@@ -446,7 +445,7 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
       <div>
         <SectionHeading>TVL history</SectionHeading>
         <div className="viz-card p-4">
-          <TrendChart points={downsample(chain.tvlHistory.map((p) => ({ date: p.date, value: Math.round(p.tvl) })))} />
+          <TrendChart points={chain.tvlSeries.chart} />
         </div>
       </div>
 
@@ -536,7 +535,7 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
         </div>
       )}
 
-      {chain.stablecoinHistory.length > 0 && (
+      {chain.stablecoinSeries.chart.length > 0 && (
         <div>
           <SectionHeading>Stablecoin supply history</SectionHeading>
           <p className="text-sm mb-3" style={{ color: "var(--text-secondary)" }}>
@@ -544,9 +543,7 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
           </p>
           <div className="viz-card p-4">
             <TrendChart
-              points={downsample(
-                chain.stablecoinHistory.map((p) => ({ date: p.date, value: Math.round(p.totalCirculatingUSD) }))
-              )}
+              points={chain.stablecoinSeries.chart}
               color="var(--flow-inflow)"
               washColor="var(--series-tvl-wash)"
             />
@@ -639,8 +636,8 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
             chainName: chain.name,
             url: chainUrl,
             description: summary,
-            tvlHistory: chain.tvlHistory,
-            stablecoinHistory: chain.stablecoinHistory,
+            tvlRange: chain.tvlSeries.range,
+            stablecoinRange: chain.stablecoinSeries.range,
           }),
         ]}
       />

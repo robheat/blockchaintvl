@@ -1,5 +1,3 @@
-import { unstable_cache } from "next/cache";
-
 const CHAINS_API = "https://api.llama.fi";
 
 /**
@@ -81,12 +79,29 @@ export async function getGlobalTvlHistory(): Promise<TvlPoint[]> {
   return fetchJson<TvlPoint[]>(`${CHAINS_API}/v2/historicalChainTvl`, 900);
 }
 
-/** Daily TVL history for a single chain (chain must match the `name` field from getChains). */
+/**
+ * Daily TVL history for a single chain (chain must match the `name` field from
+ * getChains), with the raw response kept in Next's data cache. Only /compare
+ * still needs the full series per request; everything else reads the small
+ * cached summaries in lib/chain-series.ts.
+ */
 export async function getChainTvlHistory(chain: string): Promise<TvlPoint[]> {
   return fetchJson<TvlPoint[]>(
     `${CHAINS_API}/v2/historicalChainTvl/${encodeURIComponent(chain)}`,
     CHAIN_DATA_REVALIDATE
   );
+}
+
+/**
+ * The same history, downloaded without storing the raw response. For callers
+ * that cache their own small summary of it (lib/chain-series.ts) or need it
+ * only once (finding inactive chains' peaks): Vercel bills every write to the
+ * data cache, and a raw history is 50-100KB.
+ */
+export async function fetchChainTvlHistoryUncached(chain: string): Promise<TvlPoint[]> {
+  return fetchJson<TvlPoint[]>(`${CHAINS_API}/v2/historicalChainTvl/${encodeURIComponent(chain)}`, 0, {
+    skipCache: true,
+  });
 }
 
 /** Current stablecoin circulating supply per chain. */
@@ -104,29 +119,22 @@ export async function getStablecoinChains(): Promise<StablecoinChainSummary[]> {
 }
 
 /**
- * The raw chart carries every peg's minted/bridged breakdown per day and runs
- * past the fetch cache's 2MB limit, so it's fetched uncached and only the
- * reduced daily totals are cached. A no-store fetch directly in a page's render
- * would make the page dynamic, which cached (ISR) pages aren't allowed to become.
+ * Daily stablecoin supply history for a single chain (name must match
+ * stablecoinchains `name`), downloaded uncached. The raw chart carries every
+ * peg's minted/bridged breakdown per day and runs past the fetch cache's 2MB
+ * limit; callers cache only a small summary (lib/chain-series.ts). Call it only
+ * inside unstable_cache: a no-store fetch directly in a cached (ISR) page's
+ * render is an error.
  */
-const getCachedStablecoinChainHistory = unstable_cache(
-  async (chain: string): Promise<StablecoinPoint[]> => {
-    const raw = await fetchJson<
-      Array<{ date: string | number; totalCirculatingUSD?: Record<string, number> }>
-    >(`${STABLECOINS_API}/stablecoincharts/${encodeURIComponent(chain)}`, 900, { skipCache: true });
+export async function fetchStablecoinChainHistoryUncached(chain: string): Promise<StablecoinPoint[]> {
+  const raw = await fetchJson<
+    Array<{ date: string | number; totalCirculatingUSD?: Record<string, number> }>
+  >(`${STABLECOINS_API}/stablecoincharts/${encodeURIComponent(chain)}`, 0, { skipCache: true });
 
-    return raw.map((p) => ({
-      date: Number(p.date),
-      totalCirculatingUSD: sumPegged(p.totalCirculatingUSD),
-    }));
-  },
-  ["stablecoin-chain-history-v1"],
-  { revalidate: CHAIN_DATA_REVALIDATE }
-);
-
-/** Daily stablecoin supply history for a single chain (name must match stablecoinchains `name`). */
-export async function getStablecoinChainHistory(chain: string): Promise<StablecoinPoint[]> {
-  return getCachedStablecoinChainHistory(chain);
+  return raw.map((p) => ({
+    date: Number(p.date),
+    totalCirculatingUSD: sumPegged(p.totalCirculatingUSD),
+  }));
 }
 
 function sumPegged(pegged: Record<string, number> | undefined): number {

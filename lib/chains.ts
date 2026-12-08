@@ -1,18 +1,22 @@
 import { unstable_cache } from "next/cache";
 import {
+  fetchChainTvlHistoryUncached,
   getChains,
   getChainTvlHistory,
   getStablecoinChains,
-  getStablecoinChainHistory,
   type TvlPoint,
-  type StablecoinPoint,
 } from "./defillama";
+import {
+  getChainTvlSeries,
+  getStablecoinSeries,
+  type StablecoinSeriesSummary,
+  type TvlSeriesSummary,
+} from "./chain-series";
 import { CHAIN_SLUG_REDIRECTS } from "./chain-names";
 import { toSlug } from "./format";
+import { fractionalChanges, type Window } from "./windows";
 
-export type Window = "24h" | "7d" | "30d";
-export const WINDOWS: Window[] = ["24h", "7d", "30d"];
-export const WINDOW_DAYS: Record<Window, number> = { "24h": 1, "7d": 7, "30d": 30 };
+export { WINDOWS, WINDOW_DAYS, type Window } from "./windows";
 export const DASHBOARD_TOP_N = 50;
 export const FLOWS_TOP_N = 14;
 
@@ -31,9 +35,8 @@ export interface ChainDetail {
   /** TVL rank among chains with TVL right now; null for a chain with none. */
   rank: number | null;
   stablecoinSupply: number;
-  tvlHistory: TvlPoint[];
-  stablecoinHistory: StablecoinPoint[];
-  tvlChange: Record<Window, number | null>;
+  tvlSeries: TvlSeriesSummary;
+  stablecoinSeries: StablecoinSeriesSummary;
 }
 
 export type FlowMetric = "tvl" | "stablecoin";
@@ -65,36 +68,6 @@ function normalize(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** Value of the last point at or before `targetDate`, walking a date-ascending series. */
-function referenceAt<T extends { date: number }>(points: T[], targetDate: number): T | null {
-  let reference: T | null = null;
-  for (const p of points) {
-    if (p.date <= targetDate) reference = p;
-    else break;
-  }
-  return reference;
-}
-
-function absChangeOverWindow(points: TvlPoint[], days: number): number | null {
-  if (points.length < 2) return null;
-  const latest = points[points.length - 1];
-  const reference = referenceAt(points, latest.date - days * 86400);
-  if (!reference) return null;
-  return latest.tvl - reference.tvl;
-}
-
-// Below this, a reference TVL is too close to zero for a % change to mean
-// anything -- a chain going from $500 to $1M would otherwise show +199,900%.
-const MIN_REFERENCE_TVL_FOR_PERCENT = 100_000;
-
-function fractionalChangeOverWindow(points: TvlPoint[], days: number): number | null {
-  if (points.length < 2) return null;
-  const latest = points[points.length - 1];
-  const reference = referenceAt(points, latest.date - days * 86400);
-  if (!reference || reference.tvl < MIN_REFERENCE_TVL_FOR_PERCENT) return null;
-  return (latest.tvl - reference.tvl) / reference.tvl;
-}
-
 /** Top chains by current TVL with 24h/7d/30d % change, for the dashboard table. */
 export async function getTopChainSummaries(limit = DASHBOARD_TOP_N): Promise<ChainSummary[]> {
   const [chains, stablecoinChains] = await Promise.all([getChains(), getStablecoinChains()]);
@@ -102,24 +75,17 @@ export async function getTopChainSummaries(limit = DASHBOARD_TOP_N): Promise<Cha
   const stableByName = new Map(stablecoinChains.map((c) => [normalize(c.name), c.totalCirculatingUSD]));
   const top = [...chains].sort((a, b) => b.tvl - a.tvl).slice(0, limit);
 
-  const histories = await Promise.all(
-    top.map((c) => getChainTvlHistory(c.name).catch(() => [] as TvlPoint[]))
-  );
+  // The same cached per-chain summaries the chain pages read, so the dashboard
+  // doesn't store 50 raw histories of its own.
+  const series = await Promise.all(top.map((c) => getChainTvlSeries(c.name)));
 
-  return top.map((chain, i) => {
-    const history = histories[i];
-    return {
-      name: chain.name,
-      slug: toSlug(chain.name),
-      tvl: chain.tvl,
-      stablecoinSupply: stableByName.get(normalize(chain.name)) ?? 0,
-      tvlChange: {
-        "24h": fractionalChangeOverWindow(history, WINDOW_DAYS["24h"]),
-        "7d": fractionalChangeOverWindow(history, WINDOW_DAYS["7d"]),
-        "30d": fractionalChangeOverWindow(history, WINDOW_DAYS["30d"]),
-      },
-    };
-  });
+  return top.map((chain, i) => ({
+    name: chain.name,
+    slug: toSlug(chain.name),
+    tvl: chain.tvl,
+    stablecoinSupply: stableByName.get(normalize(chain.name)) ?? 0,
+    tvlChange: series[i].change,
+  }));
 }
 
 export type ChainSlugResolution = { type: "chain" } | { type: "redirect"; slug: string } | { type: "missing" };
@@ -160,15 +126,12 @@ export async function getChainDetail(slug: string): Promise<ChainDetail | null> 
   if (!chain) return null;
   const rank = directory.find((c) => c.slug === slug)?.rank ?? null;
 
-  const [tvlHistory, stablecoinChains] = await Promise.all([
-    getChainTvlHistory(chain.name).catch(() => [] as TvlPoint[]),
-    getStablecoinChains(),
-  ]);
-
+  const stablecoinChains = await getStablecoinChains();
   const stableMatch = stablecoinChains.find((c) => normalize(c.name) === normalize(chain.name));
-  const stablecoinHistory = stableMatch
-    ? await getStablecoinChainHistory(stableMatch.name).catch(() => [] as StablecoinPoint[])
-    : [];
+  const [tvlSeries, stablecoinSeries] = await Promise.all([
+    getChainTvlSeries(chain.name),
+    stableMatch ? getStablecoinSeries(stableMatch.name) : Promise.resolve(null),
+  ]);
 
   return {
     name: chain.name,
@@ -176,13 +139,8 @@ export async function getChainDetail(slug: string): Promise<ChainDetail | null> 
     tvl: chain.tvl,
     rank,
     stablecoinSupply: stableMatch?.totalCirculatingUSD ?? 0,
-    tvlHistory,
-    stablecoinHistory,
-    tvlChange: {
-      "24h": fractionalChangeOverWindow(tvlHistory, WINDOW_DAYS["24h"]),
-      "7d": fractionalChangeOverWindow(tvlHistory, WINDOW_DAYS["7d"]),
-      "30d": fractionalChangeOverWindow(tvlHistory, WINDOW_DAYS["30d"]),
-    },
+    tvlSeries,
+    stablecoinSeries: stablecoinSeries ?? { chart: [], changeUsd: { "24h": null, "7d": null, "30d": null }, range: null },
   };
 }
 
@@ -266,7 +224,11 @@ async function fetchInactiveChains(): Promise<InactiveChain[]> {
   const inactive: InactiveChain[] = [];
   for (let i = 0; i < candidates.length; i += INACTIVE_HISTORY_BATCH) {
     const batch = candidates.slice(i, i + INACTIVE_HISTORY_BATCH);
-    const histories = await Promise.all(batch.map((c) => getChainTvlHistory(c.name).catch(() => [] as TvlPoint[])));
+    // Uncached: only the peak is kept (in this function's own daily cache), so
+    // storing ~140 raw histories in the data cache would be pure write cost.
+    const histories = await Promise.all(
+      batch.map((c) => fetchChainTvlHistoryUncached(c.name).catch(() => [] as TvlPoint[]))
+    );
     batch.forEach((chain, j) => {
       const peak = histories[j].reduce<TvlPoint | null>((best, p) => (!best || p.tvl > best.tvl ? p : best), null);
       if (peak && peak.tvl >= INACTIVE_CHAIN_MIN_PEAK_TVL) {
@@ -313,11 +275,7 @@ export async function getChainsForComparison(slugs: string[]): Promise<ChainComp
       name: chain.name,
       slug: toSlug(chain.name),
       tvl: chain.tvl,
-      tvlChange: {
-        "24h": fractionalChangeOverWindow(history, WINDOW_DAYS["24h"]),
-        "7d": fractionalChangeOverWindow(history, WINDOW_DAYS["7d"]),
-        "30d": fractionalChangeOverWindow(history, WINDOW_DAYS["30d"]),
-      },
+      tvlChange: fractionalChanges(history.map((p) => ({ date: p.date, value: p.tvl }))),
       tvlHistory: history,
     };
   });
@@ -334,28 +292,21 @@ export async function getFlowChangeMetrics(
   metric: FlowMetric,
   limit = FLOWS_TOP_N
 ): Promise<ChainMetricChange[]> {
-  const days = WINDOW_DAYS[window];
-
+  // Both branches read the cached per-chain summaries (lib/chain-series.ts),
+  // which already carry the dollar change for each window.
   if (metric === "tvl") {
     const chains = await getChains();
     const top = [...chains].sort((a, b) => b.tvl - a.tvl).slice(0, limit);
-    const histories = await Promise.all(
-      top.map((c) => getChainTvlHistory(c.name).catch(() => [] as TvlPoint[]))
-    );
+    const series = await Promise.all(top.map((c) => getChainTvlSeries(c.name)));
     return top
-      .map((c, i) => ({ name: c.name, change: absChangeOverWindow(histories[i], days) ?? 0, current: c.tvl }))
+      .map((c, i) => ({ name: c.name, change: series[i].changeUsd[window] ?? 0, current: c.tvl }))
       .filter((x) => x.change !== 0);
   }
 
   const stableChains = await getStablecoinChains();
   const top = [...stableChains].sort((a, b) => b.totalCirculatingUSD - a.totalCirculatingUSD).slice(0, limit);
-  const histories = await Promise.all(
-    top.map((c) => getStablecoinChainHistory(c.name).catch(() => [] as StablecoinPoint[]))
-  );
+  const series = await Promise.all(top.map((c) => getStablecoinSeries(c.name)));
   return top
-    .map((c, i) => {
-      const asTvlPoints: TvlPoint[] = histories[i].map((p) => ({ date: p.date, tvl: p.totalCirculatingUSD }));
-      return { name: c.name, change: absChangeOverWindow(asTvlPoints, days) ?? 0, current: c.totalCirculatingUSD };
-    })
+    .map((c, i) => ({ name: c.name, change: series[i].changeUsd[window] ?? 0, current: c.totalCirculatingUSD }))
     .filter((x) => x.change !== 0);
 }
