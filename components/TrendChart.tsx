@@ -39,9 +39,12 @@ export function TrendChart({
     const xScale = (x: number) => MARGIN.left + ((x - minX) / (maxX - minX || 1)) * innerWidth;
     const yScale = (y: number) => MARGIN.top + innerHeight - ((y - minY) / (maxY - minY || 1)) * innerHeight;
 
-    const linePoints = points.map((p) => `${xScale(p.date)},${yScale(p.value)}`);
+    // One decimal is sub-pixel in a 720-wide viewBox; full float precision
+    // doubled the size of every path for no visible difference.
+    const linePoints = points.map((p) => `${xScale(p.date).toFixed(1)},${yScale(p.value).toFixed(1)}`);
     const linePath = `M${linePoints.join("L")}`;
-    const areaPath = `${linePath}L${xScale(points[points.length - 1].date)},${yScale(minY)}L${xScale(points[0].date)},${yScale(minY)}Z`;
+    const baseY = yScale(minY).toFixed(1);
+    const areaPath = `${linePath}L${xScale(points[points.length - 1].date).toFixed(1)},${baseY}L${xScale(points[0].date).toFixed(1)},${baseY}Z`;
 
     return { xScale, yScale, linePath, areaPath };
   }, [points, height]);

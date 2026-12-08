@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { LEGAL_EFFECTIVE_DATE, formatLegalDate } from "@/lib/legal";
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {

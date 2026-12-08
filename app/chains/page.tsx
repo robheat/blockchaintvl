@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getChainDirectory, getInactiveChains, INACTIVE_CHAIN_MIN_PEAK_TVL, type InactiveChain } from "@/lib/chains";
 import { chainAlias } from "@/lib/chain-aliases";
 import { ChainIcon } from "@/components/ChainIcon";
@@ -8,7 +8,7 @@ import { formatDate, formatUsdCompact } from "@/lib/format";
 import { breadcrumbSchema, itemListSchema, webPageSchema } from "@/lib/schema";
 import { socialMetadata } from "@/lib/seo";
 
-export const revalidate = 900;
+export const revalidate = 3600;
 
 const SITE_URL = "https://www.chaintvl.com";
 const description =

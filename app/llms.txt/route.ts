@@ -1,3 +1,7 @@
+// The text only changes with a deploy, so build it once and serve it from the
+// CDN instead of running a function for every crawler that asks for it.
+export const dynamic = "force-static";
+
 const BASE_URL = "https://www.chaintvl.com";
 
 const body = `# ChainTVL
@@ -34,7 +38,7 @@ Chains that once held at least $1M in TVL but have none tracked today (e.g. Blas
 - What is TVL (total value locked)? TVL is the total dollar value of crypto assets deposited in a blockchain's DeFi protocols (lending markets, DEX liquidity pools, staking contracts, and similar). It measures capital actively used on a chain, as distinct from that chain's token market cap.
 - How are the cross-chain flows on this site calculated? The Flows page models a reallocation from each chain's net change in TVL or stablecoin supply over a chosen window: chains that lost share are sources, chains that gained share are targets, and link widths are proportional to each chain's share of total outflow and inflow. This is a modeled estimate, not literal bridge-transaction data.
 - Where does the data come from? DefiLlama's free public APIs only: chain and protocol TVL, DEX volume, fees and the hacks list from api.llama.fi, stablecoin supply from stablecoins.llama.fi, and token prices and market caps from coins.llama.fi.
-- How often is it updated? The dashboard refreshes every 5 minutes; the flows, bridges and chain pages refresh every 15 minutes. Protocol, bridge, DEX and fee figures update hourly, and the hacks list every 6 hours.
+- How often is it updated? The dashboard's total TVL refreshes every 15 minutes. Per-chain figures (chain pages, bridges, flows, protocol, DEX and fee data) refresh hourly, and the hacks list every 6 hours.
 
 ## Sister sites (same team)
 

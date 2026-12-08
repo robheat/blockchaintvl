@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { socialMetadata } from "@/lib/seo";
 import { ArrowRight, Coins, CurrencyCircleDollar, TrendUp } from "@phosphor-icons/react/ssr";
 import { getGlobalTvlHistory } from "@/lib/defillama";
@@ -10,7 +10,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { formatUsdCompact } from "@/lib/format";
 import { faqSchema } from "@/lib/schema";
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 // title.template from the layout does not apply to a page in the same segment,
 // so the brand suffix is written out here.
@@ -46,7 +46,7 @@ const FAQS = [
   {
     question: "How often is the data updated?",
     answer:
-      "The dashboard refreshes every 5 minutes, and the flows and individual chain pages refresh every 15 minutes.",
+      "The dashboard's total TVL refreshes every 15 minutes. Per-chain figures, including the chain pages, the bridges page and the flows, refresh hourly.",
   },
 ];
 

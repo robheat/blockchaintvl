@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { LegalPage } from "@/components/LegalPage";
 import { JsonLd } from "@/components/JsonLd";
 import { CONTACT_EMAIL, LEGAL_EFFECTIVE_DATE } from "@/lib/legal";

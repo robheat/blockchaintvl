@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   ArrowRight,
@@ -31,6 +31,7 @@ import { getChainHacks, type ChainHackSummary } from "@/lib/hacks";
 import { allTimeHigh, tvlByYear, type YearTvl } from "@/lib/chain-stats";
 import type { TvlPoint } from "@/lib/defillama";
 import { TrendChart } from "@/components/TrendChart";
+import { downsample } from "@/lib/downsample";
 import { StatTile } from "@/components/StatTile";
 import { ChainIcon } from "@/components/ChainIcon";
 import { ProtocolIcon } from "@/components/ProtocolIcon";
@@ -49,7 +50,11 @@ import { socialMetadata } from "@/lib/seo";
 import { buildChainTitle, buildInactiveChainTitle, chainAlias } from "@/lib/chain-aliases";
 import { SISTER_SITES, buybackTokenFor, chainNewsUrl, type BuybackToken } from "@/lib/sister-sites";
 
-export const revalidate = 900;
+// An hour: DefiLlama's TVL itself only moves about hourly, and with ~370 chain
+// pages mostly visited by crawlers, each rebuild is a Vercel function run and
+// an ISR cache write. Every data source this page reads must also cache for at
+// least this long, or Next uses the shortest one instead.
+export const revalidate = 3600;
 
 // No chain pages are built ahead of time, but returning an array (even an
 // empty one) is what makes Next cache each page for `revalidate` seconds after
@@ -441,7 +446,7 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
       <div>
         <SectionHeading>TVL history</SectionHeading>
         <div className="viz-card p-4">
-          <TrendChart points={chain.tvlHistory.map((p) => ({ date: p.date, value: p.tvl }))} />
+          <TrendChart points={downsample(chain.tvlHistory.map((p) => ({ date: p.date, value: Math.round(p.tvl) })))} />
         </div>
       </div>
 
@@ -539,7 +544,9 @@ export default async function ChainDetailPage({ params }: { params: Promise<{ sl
           </p>
           <div className="viz-card p-4">
             <TrendChart
-              points={chain.stablecoinHistory.map((p) => ({ date: p.date, value: p.totalCirculatingUSD }))}
+              points={downsample(
+                chain.stablecoinHistory.map((p) => ({ date: p.date, value: Math.round(p.totalCirculatingUSD) }))
+              )}
               color="var(--flow-inflow)"
               washColor="var(--series-tvl-wash)"
             />

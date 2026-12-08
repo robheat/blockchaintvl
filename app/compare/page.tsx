@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import {
   getChainPickerList,
   getChainsForComparison,
@@ -15,6 +15,7 @@ import {
   type CompareMetric,
 } from "@/lib/compare";
 import { CompareChart } from "@/components/CompareChart";
+import { downsample } from "@/lib/downsample";
 import { ChainPicker } from "@/components/ChainPicker";
 import { ChainIcon } from "@/components/ChainIcon";
 import { FilterPill } from "@/components/FilterPill";
@@ -85,7 +86,7 @@ export default async function ComparePage({
 
   const chartSeries = orderedSeries.map((c, i) => {
     const sliced = sliceHistoryByRange(c.tvlHistory, range);
-    const points = metric === "indexed" ? toIndexedSeries(sliced) : toRawSeries(sliced);
+    const points = downsample(metric === "indexed" ? toIndexedSeries(sliced) : toRawSeries(sliced));
     return { name: c.name, color: SERIES_COLORS[i % SERIES_COLORS.length], points };
   });
 

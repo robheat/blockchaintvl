@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ChainSummary, Window } from "@/lib/chains";
 import { formatPercent, formatUsdCompact } from "@/lib/format";
 import { ChainIcon } from "@/components/ChainIcon";

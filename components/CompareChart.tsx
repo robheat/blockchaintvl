@@ -71,7 +71,7 @@ export function CompareChart({
     const dateAt = (px: number) => minX + ((px - MARGIN.left) / innerWidth) * (maxX - minX);
 
     const paths = nonEmpty.map((s) => {
-      const pts = s.points.map((p) => `${xScale(p.date)},${yScale(p.value)}`);
+      const pts = s.points.map((p) => `${xScale(p.date).toFixed(1)},${yScale(p.value).toFixed(1)}`);
       return { ...s, path: `M${pts.join("L")}`, last: s.points[s.points.length - 1] };
     });
 

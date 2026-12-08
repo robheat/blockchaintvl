@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ArrowsLeftRight, Bridge, ChartBar, Scales } from "@phosphor-icons/react/ssr";

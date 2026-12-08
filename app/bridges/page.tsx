@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowRight, ArrowSquareOut, Bridge, Coins, Swap } from "@phosphor-icons/react/ssr";
 import { getBridges, type BridgeSummary } from "@/lib/bridges";
 import { getChains } from "@/lib/defillama";
@@ -12,7 +12,7 @@ import { formatPercent, formatUsdCompact, toSlug } from "@/lib/format";
 import { breadcrumbSchema, faqSchema, webPageSchema } from "@/lib/schema";
 import { socialMetadata } from "@/lib/seo";
 
-export const revalidate = 900;
+export const revalidate = 3600;
 
 const SITE_URL = "https://www.chaintvl.com";
 const title = "Crypto Bridges Ranked by TVL";

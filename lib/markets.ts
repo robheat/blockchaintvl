@@ -69,7 +69,9 @@ async function fetchTokenQuotes(): Promise<Record<string, TokenQuote>> {
   return quotes;
 }
 
-const getTokenQuotes = unstable_cache(fetchTokenQuotes, ["token-quotes-v1"], { revalidate: 900 });
+// Hourly like the rest of a chain page's data (see CHAIN_DATA_REVALIDATE);
+// anything shorter would make every chain page rebuild that often too.
+const getTokenQuotes = unstable_cache(fetchTokenQuotes, ["token-quotes-v1"], { revalidate: 3600 });
 
 export interface ChainTokenMarket {
   symbol: string | null;

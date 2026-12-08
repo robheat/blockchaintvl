@@ -1,6 +1,14 @@
 import { unstable_cache } from "next/cache";
 
 const CHAINS_API = "https://api.llama.fi";
+
+/**
+ * How long per-chain data (the chain list, histories, stablecoins) is cached.
+ * A page's cache lifetime is the shortest of everything it reads, so this sets
+ * how often chain pages rebuild. DefiLlama's TVL moves about hourly anyway.
+ * The dashboard's global TVL line keeps its own shorter interval.
+ */
+export const CHAIN_DATA_REVALIDATE = 3600;
 const STABLECOINS_API = "https://stablecoins.llama.fi";
 
 export interface ChainTvl {
@@ -55,7 +63,7 @@ export async function getChains(): Promise<ChainTvl[]> {
     chainId?: number | null;
     gecko_id?: string | null;
   };
-  const raw = await fetchJson<RawChain[]>(`${CHAINS_API}/v2/chains`, 300);
+  const raw = await fetchJson<RawChain[]>(`${CHAINS_API}/v2/chains`, CHAIN_DATA_REVALIDATE);
 
   return raw
     .filter((c): c is RawChain & { name: string; tvl: number } => typeof c.name === "string" && typeof c.tvl === "number")
@@ -77,7 +85,7 @@ export async function getGlobalTvlHistory(): Promise<TvlPoint[]> {
 export async function getChainTvlHistory(chain: string): Promise<TvlPoint[]> {
   return fetchJson<TvlPoint[]>(
     `${CHAINS_API}/v2/historicalChainTvl/${encodeURIComponent(chain)}`,
-    900
+    CHAIN_DATA_REVALIDATE
   );
 }
 
@@ -85,7 +93,7 @@ export async function getChainTvlHistory(chain: string): Promise<TvlPoint[]> {
 export async function getStablecoinChains(): Promise<StablecoinChainSummary[]> {
   const raw = await fetchJson<
     Array<{ name?: string; totalCirculatingUSD?: Record<string, number> }>
-  >(`${STABLECOINS_API}/stablecoinchains`, 900);
+  >(`${STABLECOINS_API}/stablecoinchains`, CHAIN_DATA_REVALIDATE);
 
   return raw
     .filter((c): c is { name: string; totalCirculatingUSD?: Record<string, number> } => typeof c.name === "string")
@@ -113,7 +121,7 @@ const getCachedStablecoinChainHistory = unstable_cache(
     }));
   },
   ["stablecoin-chain-history-v1"],
-  { revalidate: 900 }
+  { revalidate: CHAIN_DATA_REVALIDATE }
 );
 
 /** Daily stablecoin supply history for a single chain (name must match stablecoinchains `name`). */
