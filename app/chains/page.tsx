@@ -8,7 +8,7 @@ import { formatDate, formatUsdCompact } from "@/lib/format";
 import { breadcrumbSchema, itemListSchema, webPageSchema } from "@/lib/schema";
 import { socialMetadata } from "@/lib/seo";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // CHAIN_DATA_REVALIDATE
 
 const SITE_URL = "https://www.chaintvl.com";
 const description =

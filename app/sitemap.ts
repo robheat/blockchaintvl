@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getChainDirectory, getInactiveChains } from "@/lib/chains";
 import { LEGAL_EFFECTIVE_DATE } from "@/lib/legal";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // CHAIN_DATA_REVALIDATE
 
 const BASE_URL = "https://www.chaintvl.com";
 
@@ -14,10 +14,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const legalModified = new Date(`${LEGAL_EFFECTIVE_DATE}T00:00:00Z`);
 
+  // No lastModified on chain pages: stamping every one "now" on each rebuild
+  // told crawlers all ~370 pages had just changed, so they re-fetched them
+  // constantly, and every fetch of a page older than its revalidate window is a
+  // rebuild and an ISR write on Vercel. "daily" is closer to how much they move.
   const chainEntries: MetadataRoute.Sitemap = chains.map((chain) => ({
     url: `${BASE_URL}/chain/${chain.slug}`,
-    lastModified: now,
-    changeFrequency: "hourly",
+    changeFrequency: "daily",
     priority: 0.6,
   }));
   // Chains with no TVL today but a real history (see getInactiveChains). Their

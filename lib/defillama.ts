@@ -3,10 +3,13 @@ const CHAINS_API = "https://api.llama.fi";
 /**
  * How long per-chain data (the chain list, histories, stablecoins) is cached.
  * A page's cache lifetime is the shortest of everything it reads, so this sets
- * how often chain pages rebuild. DefiLlama's TVL moves about hourly anyway.
+ * how often chain pages rebuild. Six hours: ISR Writes were the largest line on
+ * the Vercel bill, and nearly all of them were crawlers rebuilding chain pages
+ * every hour. Keep the literal `revalidate` exports on chain, /chains, /bridges
+ * and the sitemap equal to this.
  * The dashboard's global TVL line keeps its own shorter interval.
  */
-export const CHAIN_DATA_REVALIDATE = 3600;
+export const CHAIN_DATA_REVALIDATE = 21600;
 const STABLECOINS_API = "https://stablecoins.llama.fi";
 
 export interface ChainTvl {

@@ -12,12 +12,12 @@ import { formatPercent, formatUsdCompact, toSlug } from "@/lib/format";
 import { breadcrumbSchema, faqSchema, webPageSchema } from "@/lib/schema";
 import { socialMetadata } from "@/lib/seo";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // CHAIN_DATA_REVALIDATE
 
 const SITE_URL = "https://www.chaintvl.com";
 const title = "Crypto Bridges Ranked by TVL";
 const description =
-  "Crypto bridges ranked by the value they hold: official chain bridges like Arbitrum Bridge and Base Bridge, plus cross-chain bridges and wrapped assets like LayerZero and WBTC. Updated hourly from DefiLlama.";
+  "Crypto bridges ranked by the value they hold: official chain bridges like Arbitrum Bridge and Base Bridge, plus cross-chain bridges and wrapped assets like LayerZero and WBTC. Updated every few hours from DefiLlama.";
 // Smaller official bridges are mostly test or abandoned deployments.
 const MIN_OFFICIAL_TVL = 100_000;
 const CROSS_CHAIN_SHOWN = 50;

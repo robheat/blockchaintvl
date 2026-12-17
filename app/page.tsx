@@ -46,7 +46,7 @@ const FAQS = [
   {
     question: "How often is the data updated?",
     answer:
-      "The dashboard's total TVL refreshes every 15 minutes. Per-chain figures, including the chain pages, the bridges page and the flows, refresh hourly.",
+      "The dashboard's total TVL refreshes every 15 minutes. Per-chain figures, including the chain pages, the bridges page and the flows, refresh every 6 hours.",
   },
 ];
 

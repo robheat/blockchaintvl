@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { getChains } from "./defillama";
+import { CHAIN_DATA_REVALIDATE, getChains } from "./defillama";
 
 const COINS_API = "https://coins.llama.fi";
 const PRICE_BATCH = 100;
@@ -69,9 +69,9 @@ async function fetchTokenQuotes(): Promise<Record<string, TokenQuote>> {
   return quotes;
 }
 
-// Hourly like the rest of a chain page's data (see CHAIN_DATA_REVALIDATE);
+// Same interval as the rest of a chain page's data (CHAIN_DATA_REVALIDATE);
 // anything shorter would make every chain page rebuild that often too.
-const getTokenQuotes = unstable_cache(fetchTokenQuotes, ["token-quotes-v1"], { revalidate: 3600 });
+const getTokenQuotes = unstable_cache(fetchTokenQuotes, ["token-quotes-v1"], { revalidate: CHAIN_DATA_REVALIDATE });
 
 export interface ChainTokenMarket {
   symbol: string | null;

@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { CHAIN_DATA_REVALIDATE } from "./defillama";
 
 const DEXS_API = "https://api.llama.fi/overview/dexs";
 const QUERY = "excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true";
@@ -111,7 +112,7 @@ const getCachedDexVolume = unstable_cache(
     };
   },
   ["chain-dex-volume-v1"],
-  { revalidate: 3600 }
+  { revalidate: CHAIN_DATA_REVALIDATE }
 );
 
 export async function getChainDexVolume(chainName: string): Promise<ChainDexVolume | null> {

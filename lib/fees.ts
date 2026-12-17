@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { getChains } from "./defillama";
+import { CHAIN_DATA_REVALIDATE, getChains } from "./defillama";
 import { CHAIN_NAME_ALIASES_KEY, createChainNameResolver } from "./chain-names";
 
 const FEES_API = "https://api.llama.fi/overview/fees";
@@ -66,7 +66,7 @@ async function fetchChainFees(): Promise<Record<string, ChainFees>> {
 }
 
 const getChainFeesDigest = unstable_cache(fetchChainFees, ["chain-fees-v1", CHAIN_NAME_ALIASES_KEY], {
-  revalidate: 3600,
+  revalidate: CHAIN_DATA_REVALIDATE,
 });
 
 export async function getChainFees(chainName: string): Promise<ChainFees | null> {

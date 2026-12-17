@@ -49,11 +49,11 @@ import { socialMetadata } from "@/lib/seo";
 import { buildChainTitle, buildInactiveChainTitle, chainAlias } from "@/lib/chain-aliases";
 import { SISTER_SITES, buybackTokenFor, chainNewsUrl, type BuybackToken } from "@/lib/sister-sites";
 
-// An hour: DefiLlama's TVL itself only moves about hourly, and with ~370 chain
-// pages mostly visited by crawlers, each rebuild is a Vercel function run and
-// an ISR cache write. Every data source this page reads must also cache for at
-// least this long, or Next uses the shortest one instead.
-export const revalidate = 3600;
+// Six hours (CHAIN_DATA_REVALIDATE). With ~370 chain pages mostly visited by
+// crawlers, each rebuild is a Vercel function run plus an ISR write of the whole
+// page (HTML and RSC payload, in 8KB units). Every data source this page reads
+// must also cache for at least this long, or Next uses the shortest one instead.
+export const revalidate = 21600;
 
 // No chain pages are built ahead of time, but returning an array (even an
 // empty one) is what makes Next cache each page for `revalidate` seconds after

@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { getChains } from "./defillama";
+import { CHAIN_DATA_REVALIDATE, getChains } from "./defillama";
 import { CHAIN_NAME_ALIASES_KEY, createChainNameResolver, type ChainNameResolver } from "./chain-names";
 
 const PROTOCOLS_API = "https://api.llama.fi/protocols";
@@ -153,7 +153,7 @@ async function fetchProtocolsDigest(): Promise<ProtocolsDigest> {
 // Bump the version whenever the digest's shape changes: Vercel's data cache
 // outlives deploys, and an old-shaped entry would break the pages reading it.
 export const getProtocolsDigest = unstable_cache(fetchProtocolsDigest, ["protocols-digest-v1", CHAIN_NAME_ALIASES_KEY], {
-  revalidate: 3600,
+  revalidate: CHAIN_DATA_REVALIDATE,
 });
 
 export async function getTopProtocolsForChain(chainName: string): Promise<ChainProtocolSummary[]> {
